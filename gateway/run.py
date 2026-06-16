@@ -13687,12 +13687,12 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
         """
         from tools.vision_tools import vision_analyze_tool
         from agent.memory_manager import sanitize_context
-
-        analysis_prompt = (
-            "Describe everything visible in this image in thorough detail. "
-            "Include any text, code, data, objects, people, layout, colors, "
-            "and any other notable visual information."
+        from agent.image_routing import (
+            auto_image_analysis_prompt,
+            default_uncaptioned_image_prompt,
         )
+
+        analysis_prompt = auto_image_analysis_prompt(user_text)
 
         enriched_parts = []
         for path in image_paths:
@@ -13726,12 +13726,11 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
                 )
 
         # Combine: vision descriptions first, then the user's original text
+        base_text = user_text or default_uncaptioned_image_prompt()
         if enriched_parts:
             prefix = "\n\n".join(enriched_parts)
-            if user_text:
-                return f"{prefix}\n\n{user_text}"
-            return prefix
-        return user_text
+            return f"{prefix}\n\n{base_text}" if base_text else prefix
+        return base_text
 
     async def _enrich_message_with_transcription(
         self,

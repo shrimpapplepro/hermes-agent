@@ -4441,12 +4441,12 @@ def _enrich_with_attached_images(user_text: str, image_paths: list[str]) -> str:
     """Pre-analyze attached images via vision and prepend descriptions to user text."""
     import asyncio, json as _json
     from tools.vision_tools import vision_analyze_tool
-
-    prompt = (
-        "Describe everything visible in this image in thorough detail. "
-        "Include any text, code, data, objects, people, layout, colors, "
-        "and any other notable visual information."
+    from agent.image_routing import (
+        auto_image_analysis_prompt,
+        default_uncaptioned_image_prompt,
     )
+
+    prompt = auto_image_analysis_prompt(user_text)
 
     parts: list[str] = []
     for path in image_paths:
@@ -4468,10 +4468,11 @@ def _enrich_with_attached_images(user_text: str, image_paths: list[str]) -> str:
             parts.append(f"[The user attached an image but analysis failed.]\n{hint}")
 
     text = user_text or ""
+    base_text = text or default_uncaptioned_image_prompt()
     prefix = "\n\n".join(parts)
     if prefix:
-        return f"{prefix}\n\n{text}" if text else prefix
-    return text or "What do you see in this image?"
+        return f"{prefix}\n\n{base_text}" if base_text else prefix
+    return base_text
 
 
 def _content_display_text(content: Any) -> str:
