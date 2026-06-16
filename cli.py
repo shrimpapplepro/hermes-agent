@@ -5469,12 +5469,12 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
         """
         import asyncio as _asyncio
         from tools.vision_tools import vision_analyze_tool
-
-        analysis_prompt = (
-            "Describe everything visible in this image in thorough detail. "
-            "Include any text, code, data, objects, people, layout, colors, "
-            "and any other notable visual information."
+        from agent.image_routing import (
+            auto_image_analysis_prompt,
+            default_uncaptioned_image_prompt,
         )
+
+        analysis_prompt = auto_image_analysis_prompt(text)
 
         enriched_parts = []
         for img_path in images:
@@ -5516,10 +5516,11 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
 
         # Combine: vision descriptions first, then the user's original text
         user_text = text if isinstance(text, str) and text else ""
+        base_text = user_text or default_uncaptioned_image_prompt()
         if enriched_parts:
             prefix = "\n\n".join(enriched_parts)
-            return f"{prefix}\n\n{user_text}" if user_text else prefix
-        return user_text or "What do you see in this image?"
+            return f"{prefix}\n\n{base_text}" if base_text else prefix
+        return base_text
 
     def _show_tool_availability_warnings(self):
         """Show warnings about disabled tools due to missing API keys."""

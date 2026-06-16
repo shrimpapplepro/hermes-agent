@@ -15,6 +15,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from agent.image_routing import default_uncaptioned_image_prompt
+
 
 @pytest.fixture
 def gateway_runner():
@@ -41,6 +43,16 @@ class TestEnrichMessageWithVision:
         with patch("tools.vision_tools.vision_analyze_tool", new=AsyncMock(return_value=fake_result)):
             out = _run(gateway_runner._enrich_message_with_vision("caption", ["/tmp/img.jpg"]))
         assert "sunset over the ocean" in out
+
+    def test_empty_caption_uses_conversational_default_prompt(self, gateway_runner):
+        fake_result = json.dumps({
+            "success": True,
+            "analysis": "A cat meme with text at the top and bottom.",
+        })
+        with patch("tools.vision_tools.vision_analyze_tool", new=AsyncMock(return_value=fake_result)):
+            out = _run(gateway_runner._enrich_message_with_vision("", ["/tmp/img.jpg"]))
+        assert "cat meme" in out
+        assert default_uncaptioned_image_prompt() in out
 
     def test_memory_context_fence_stripped(self, gateway_runner):
         """<memory-context>...</memory-context> fenced block is scrubbed."""

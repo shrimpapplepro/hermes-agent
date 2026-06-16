@@ -48,6 +48,42 @@ logger = logging.getLogger(__name__)
 _VALID_MODES = frozenset({"auto", "native", "text"})
 
 
+def default_uncaptioned_image_prompt() -> str:
+    """Return the default instruction for images shared without text.
+
+    This path is optimized for the common "user dropped an image into chat"
+    case. We want a natural conversational reaction by default, while still
+    leaving room for the agent to switch into deeper analysis when the user
+    explicitly asks for OCR, UI debugging, or detailed inspection.
+    """
+    return (
+        "The user shared this image without extra instructions. React naturally "
+        "like a chat reply: mention what stands out, and if it's a meme, joke, "
+        "or reaction image, respond to that tone instead of giving a sterile "
+        "inventory. Only switch into detailed analysis if the user asks for it."
+    )
+
+
+def auto_image_analysis_prompt(user_text: str | None = None) -> str:
+    """Return the auxiliary-vision prompt for inbound user-shared images."""
+    text = (user_text or "").strip()
+    if not text:
+        return (
+            "The user shared this image without extra instructions. Briefly "
+            "describe what is visible, including any readable text. If it seems "
+            "like a meme, joke, reaction image, or screenshot someone shared in "
+            "chat, explain the joke/tone and what a natural reply would key off. "
+            "Stay grounded in visible content."
+        )
+    return (
+        "Analyze this image for a conversation assistant. Use the user's "
+        f"accompanying message as context for what matters: {text}\n\n"
+        "Describe the visible content, include any readable text, and note any "
+        "meme/joke/reaction tone or screenshot context that would matter in a "
+        "reply. Stay grounded in visible content."
+    )
+
+
 # Image extensions used by extract_image_refs(). Kept tight on purpose — we
 # only auto-attach things the model can actually see. Documents/archives are
 # excluded because the gateway's broader extract_local_files() also routes
@@ -517,7 +553,7 @@ def build_native_content_parts(
     # If at least one image attached, build a single text part that combines
     # the user's caption (or a neutral default) with one hint per image.
     if attached_paths or attached_urls:
-        base_text = text or "What do you see in this image?"
+        base_text = text or default_uncaptioned_image_prompt()
         hint_lines: List[str] = []
         hint_lines.extend(f"[Image attached at: {p}]" for p in attached_paths)
         hint_lines.extend(f"[Image attached: {u}]" for u in attached_urls)
@@ -534,7 +570,9 @@ def build_native_content_parts(
 
 
 __all__ = [
+    "auto_image_analysis_prompt",
     "decide_image_input_mode",
+    "default_uncaptioned_image_prompt",
     "build_native_content_parts",
     "extract_image_refs",
 ]

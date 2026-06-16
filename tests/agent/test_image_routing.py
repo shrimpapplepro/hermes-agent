@@ -13,8 +13,10 @@ from agent.image_routing import (
     _explicit_aux_vision_override,
     _lookup_supports_vision,
     _supports_vision_override,
+    auto_image_analysis_prompt,
     build_native_content_parts,
     decide_image_input_mode,
+    default_uncaptioned_image_prompt,
     extract_image_refs,
 )
 
@@ -67,6 +69,23 @@ class TestExplicitAuxVisionOverride:
     def test_base_url_set_is_explicit(self):
         cfg = {"auxiliary": {"vision": {"provider": "auto", "base_url": "http://localhost:11434"}}}
         assert _explicit_aux_vision_override(cfg) is True
+
+
+class TestImagePrompts:
+    def test_default_uncaptioned_image_prompt_mentions_natural_reaction(self):
+        prompt = default_uncaptioned_image_prompt()
+        assert "React naturally" in prompt
+        assert "meme" in prompt
+
+    def test_auto_image_analysis_prompt_mentions_tone_when_no_caption(self):
+        prompt = auto_image_analysis_prompt("")
+        assert "meme" in prompt
+        assert "natural reply" in prompt
+
+    def test_auto_image_analysis_prompt_uses_user_caption_as_context(self):
+        prompt = auto_image_analysis_prompt("what's funny here?")
+        assert "what's funny here?" in prompt
+        assert "conversation assistant" in prompt
 
 
 # ─── decide_image_input_mode ─────────────────────────────────────────────────
@@ -324,7 +343,7 @@ class TestBuildNativeContentParts:
         # isn't just pixels, and the path hint is appended after.
         assert parts[0]["type"] == "text"
         assert parts[0]["text"] == (
-            f"What do you see in this image?\n\n[Image attached at: {img}]"
+            f"{default_uncaptioned_image_prompt()}\n\n[Image attached at: {img}]"
         )
         assert parts[1]["type"] == "image_url"
 
@@ -635,4 +654,4 @@ class TestBuildNativeContentPartsURLs:
             "", [], image_urls=["https://example.com/a.png"]
         )
         assert parts[0]["type"] == "text"
-        assert parts[0]["text"].startswith("What do you see in this image?")
+        assert parts[0]["text"].startswith(default_uncaptioned_image_prompt())
