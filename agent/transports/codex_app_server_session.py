@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from agent.codex_responses_adapter import _format_responses_error
+from agent.image_routing import default_uncaptioned_image_prompt
 from agent.redact import redact_sensitive_text
 from agent.transports.codex_app_server import (
     CodexAppServerClient,
@@ -103,24 +104,36 @@ def _coerce_turn_input_text(user_input: Any) -> str:
         return user_input
     if isinstance(user_input, list):
         parts: list[str] = []
+        saw_image = False
+        saw_non_image_text = False
         for item in user_input:
             if isinstance(item, str):
                 if item.strip():
+                    saw_non_image_text = True
                     parts.append(item)
                 continue
             if not isinstance(item, dict):
                 if item is not None:
+                    saw_non_image_text = True
                     parts.append(str(item))
                 continue
             item_type = item.get("type")
             if item_type in {"text", "input_text"}:
                 text = item.get("text") or item.get("content") or ""
                 if text:
+                    saw_non_image_text = True
                     parts.append(str(text))
             elif item_type in {"image", "image_url", "input_image"}:
+                saw_image = True
                 parts.append("[image attached]")
         text = "\n\n".join(p for p in parts if p).strip()
-        return text or "What do you see in this image?"
+        if saw_image and not saw_non_image_text:
+            return f"{default_uncaptioned_image_prompt()}\n\n{text}" if text else default_uncaptioned_image_prompt()
+        if text:
+            return text
+        if saw_image:
+            return default_uncaptioned_image_prompt()
+        return ""
     return "" if user_input is None else str(user_input)
 
 

@@ -14,6 +14,7 @@ from typing import Any, Optional
 import pytest
 
 import agent.transports.codex_app_server_session as session_mod
+from agent.image_routing import default_uncaptioned_image_prompt
 from agent.transports.codex_app_server_session import (
     CodexAppServerSession,
     _ServerRequestRouting,
@@ -134,6 +135,12 @@ class TestTurnInputCoercion:
             {"type": "image_url", "image_url": {"url": "data:image/png;base64,abc"}},
         ])
         assert text == "caption\n\n[image attached]"
+
+    def test_image_only_content_uses_conversational_default(self):
+        text = _coerce_turn_input_text([
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,abc"}},
+        ])
+        assert text == f"{default_uncaptioned_image_prompt()}\n\n[image attached]"
 
 
 # ---- lifecycle ----
