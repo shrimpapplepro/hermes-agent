@@ -55,12 +55,23 @@ def default_uncaptioned_image_prompt() -> str:
     case. We want a natural conversational reaction by default, while still
     leaving room for the agent to switch into deeper analysis when the user
     explicitly asks for OCR, UI debugging, or detailed inspection.
+
+    Important nuance: the short, self-contained no-follow-up-offer behavior is
+    for casual reaction/meme/social-share flows only. If the surrounding
+    conversation makes the image task-oriented, the assistant should answer the
+    task normally instead of forcing a vibe-only reaction.
     """
     return (
-        "The user shared this image without extra instructions. React naturally "
-        "like a chat reply: mention what stands out, and if it's a meme, joke, "
-        "or reaction image, respond to that tone instead of giving a sterile "
-        "inventory. Only switch into detailed analysis if the user asks for it."
+        "The user shared this image without extra instructions. Use the surrounding "
+        "conversation to infer whether this is a casual reaction/share or a task-"
+        "oriented image. If it's a meme, joke, reaction image, selfie, fanart, or "
+        "social share, react naturally like a chat reply: mention what stands out, "
+        "match the tone instead of giving a sterile inventory, keep the reply brief "
+        "and self-contained, and do not tack on follow-up offers like 'if you want, "
+        "I can ...' unless the user asks for extra help. If the surrounding context "
+        "shows this is a work/task image, answer that task normally instead of "
+        "forcing a brief reaction. Only switch into detailed analysis if the user "
+        "asks for it."
     )
 
 
