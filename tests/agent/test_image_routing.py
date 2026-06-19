@@ -74,8 +74,16 @@ class TestExplicitAuxVisionOverride:
 class TestImagePrompts:
     def test_default_uncaptioned_image_prompt_mentions_natural_reaction(self):
         prompt = default_uncaptioned_image_prompt()
-        assert "React naturally" in prompt
+        assert "react naturally like a chat reply" in prompt.lower()
         assert "meme" in prompt
+
+    def test_default_uncaptioned_image_prompt_discourages_follow_up_offers_only_for_reaction_flow(self):
+        prompt = default_uncaptioned_image_prompt()
+        assert "casual reaction/share or a task-oriented image" in prompt
+        assert "brief and self-contained" in prompt
+        assert "do not tack on follow-up offers" in prompt
+        assert "work/task image" in prompt
+        assert "answer that task normally" in prompt
 
     def test_auto_image_analysis_prompt_mentions_tone_when_no_caption(self):
         prompt = auto_image_analysis_prompt("")
