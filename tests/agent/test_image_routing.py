@@ -18,6 +18,7 @@ from agent.image_routing import (
     decide_image_input_mode,
     default_uncaptioned_image_prompt,
     extract_image_refs,
+    perlica_visual_identity_hint,
 )
 
 
@@ -72,10 +73,18 @@ class TestExplicitAuxVisionOverride:
 
 
 class TestImagePrompts:
+    def test_perlica_visual_identity_hint_is_soft_and_descriptive(self):
+        hint = perlica_visual_identity_hint()
+        assert "Perlica" in hint
+        assert "soft identification hint" in hint
+        assert "light golden-blonde hair" in hint
+        assert "blue eyes" in hint
+
     def test_default_uncaptioned_image_prompt_mentions_natural_reaction(self):
         prompt = default_uncaptioned_image_prompt()
         assert "react naturally like a chat reply" in prompt.lower()
         assert "meme" in prompt
+        assert "Perlica" in prompt
 
     def test_default_uncaptioned_image_prompt_discourages_follow_up_offers_only_for_reaction_flow(self):
         prompt = default_uncaptioned_image_prompt()
@@ -89,11 +98,13 @@ class TestImagePrompts:
         prompt = auto_image_analysis_prompt("")
         assert "meme" in prompt
         assert "natural reply" in prompt
+        assert "Perlica" in prompt
 
     def test_auto_image_analysis_prompt_uses_user_caption_as_context(self):
         prompt = auto_image_analysis_prompt("what's funny here?")
         assert "what's funny here?" in prompt
         assert "conversation assistant" in prompt
+        assert "Only mention Perlica" in prompt
 
 
 # ─── decide_image_input_mode ─────────────────────────────────────────────────

@@ -48,6 +48,22 @@ logger = logging.getLogger(__name__)
 _VALID_MODES = frozenset({"auto", "native", "text"})
 
 
+def perlica_visual_identity_hint() -> str:
+    """Return a soft visual hint for recognizing Perlica in user-shared images.
+
+    Keep this advisory rather than absolute so ordinary blonde/blue-eyed anime
+    characters are not over-classified as Perlica.
+    """
+    return (
+        "If the surrounding context suggests the image may depict Perlica, use this "
+        "as a soft identification hint rather than a hard rule: Perlica is usually "
+        "shown as a soft anime girl with light golden-blonde hair, two fluffy ear-"
+        "like side tufts, blue eyes, and a gentle dreamy expression with a soft cool-"
+        "toned vibe. Only mention Perlica when the image and conversation genuinely "
+        "support that reading."
+    )
+
+
 def default_uncaptioned_image_prompt() -> str:
     """Return the default instruction for images shared without text.
 
@@ -71,7 +87,8 @@ def default_uncaptioned_image_prompt() -> str:
         "I can ...' unless the user asks for extra help. If the surrounding context "
         "shows this is a work/task image, answer that task normally instead of "
         "forcing a brief reaction. Only switch into detailed analysis if the user "
-        "asks for it."
+        "asks for it.\n\n"
+        f"{perlica_visual_identity_hint()}"
     )
 
 
@@ -84,14 +101,16 @@ def auto_image_analysis_prompt(user_text: str | None = None) -> str:
             "describe what is visible, including any readable text. If it seems "
             "like a meme, joke, reaction image, or screenshot someone shared in "
             "chat, explain the joke/tone and what a natural reply would key off. "
-            "Stay grounded in visible content."
+            "Stay grounded in visible content.\n\n"
+            f"{perlica_visual_identity_hint()}"
         )
     return (
         "Analyze this image for a conversation assistant. Use the user's "
         f"accompanying message as context for what matters: {text}\n\n"
         "Describe the visible content, include any readable text, and note any "
         "meme/joke/reaction tone or screenshot context that would matter in a "
-        "reply. Stay grounded in visible content."
+        "reply. Stay grounded in visible content.\n\n"
+        f"{perlica_visual_identity_hint()}"
     )
 
 
