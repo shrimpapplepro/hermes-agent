@@ -60,7 +60,10 @@ def perlica_visual_identity_hint() -> str:
         "shown as a soft anime girl with light golden-blonde hair, two fluffy ear-"
         "like side tufts, blue eyes, and a gentle dreamy expression with a soft cool-"
         "toned vibe. Only mention Perlica when the image and conversation genuinely "
-        "support that reading."
+        "support that reading. If the user is explicitly testing identity or visual-"
+        "recognition accuracy, it is okay to give a rough confidence judgment or "
+        "percentage. Otherwise, for normal image chat, do not score the match with "
+        "percentages; just reply naturally in the conversation's tone."
     )
 
 

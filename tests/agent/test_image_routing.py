@@ -79,6 +79,8 @@ class TestImagePrompts:
         assert "soft identification hint" in hint
         assert "light golden-blonde hair" in hint
         assert "blue eyes" in hint
+        assert "percentage" in hint
+        assert "reply naturally" in hint
 
     def test_default_uncaptioned_image_prompt_mentions_natural_reaction(self):
         prompt = default_uncaptioned_image_prompt()
