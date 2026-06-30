@@ -1208,7 +1208,7 @@ class TestVisionCpuBurstCap:
                     enc_inflight -= 1
             return "data:image/jpeg;base64,AAAA"
 
-        async def fake_native(image_url, question):
+        async def fake_native(image_url, question, auxiliary_analysis=None):
             nonlocal calls_inflight, calls_peak
             calls_inflight += 1
             calls_peak = max(calls_peak, calls_inflight)
@@ -1225,6 +1225,11 @@ class TestVisionCpuBurstCap:
             patch.object(vt, "_vision_cpu_executor",
                          ThreadPoolExecutor(max_workers=CAP, thread_name_prefix="vision-encode")),
             patch.object(vt, "_should_use_native_vision_fast_path", return_value=True),
+            patch.object(
+                vt,
+                "vision_analyze_tool",
+                new=AsyncMock(return_value=json.dumps({"success": True, "analysis": "ok"})),
+            ),
             patch.object(vt, "_vision_analyze_native", side_effect=fake_native),
         ):
             await asyncio.gather(*[
