@@ -745,11 +745,34 @@ def _should_use_native_vision_fast_path() -> bool:
         return False
 
 
+def _extract_auxiliary_analysis_text(raw_result: Any) -> Optional[str]:
+    """Best-effort extraction of auxiliary vision analysis text.
+
+    Accepts the normal JSON-string payload from ``vision_analyze_tool`` or a
+    pre-parsed dict. Returns None on any parse/shape failure so the native
+    path can keep working without the auxiliary summary.
+    """
+    payload: Any = raw_result
+    if isinstance(raw_result, str):
+        try:
+            payload = json.loads(raw_result)
+        except Exception:
+            return None
+    if not isinstance(payload, dict):
+        return None
+    analysis = payload.get("analysis")
+    if not isinstance(analysis, str):
+        return None
+    text = analysis.strip()
+    return text or None
+
+
 def _build_native_vision_tool_result(
     image_url: str,
     question: str,
     image_data_url: str,
     image_size_bytes: int,
+    auxiliary_analysis: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build the multimodal tool-result envelope returned by the fast path.
 
@@ -769,13 +792,18 @@ def _build_native_vision_tool_result(
     (2) providers that don't support multimodal tool results can fall back
     to ``text_summary``.
     """
-    # The tool-result text part is intentionally minimal. The model already
-    # has the user's original question in context; this just acknowledges
-    # the image is now visible and reminds it what it was asked.
+    # The tool-result text part stays brief for the model, but when an
+    # auxiliary analyzer summary is available we surface it explicitly so
+    # users and verbose tool UIs still get a visible analyzer-style block.
     text_part = (
         "Image loaded into your context — you can see it natively now. "
         "Use your built-in vision to answer the user."
     )
+    if isinstance(auxiliary_analysis, str) and auxiliary_analysis.strip():
+        text_part += (
+            "\n\nNative analyzer summary:\n"
+            f"{auxiliary_analysis.strip()}"
+        )
     if isinstance(question, str) and question.strip():
         text_part += f"\n\nQuestion: {question.strip()}"
 
@@ -784,6 +812,8 @@ def _build_native_vision_tool_result(
         f"({image_size_bytes / 1024:.1f} KB). "
         "Answer using built-in vision."
     )
+    if isinstance(auxiliary_analysis, str) and auxiliary_analysis.strip():
+        summary += f" Native analyzer summary: {auxiliary_analysis.strip()}"
 
     return {
         "_multimodal": True,
@@ -818,6 +848,7 @@ async def _vision_concurrency_slot():
 async def _vision_analyze_native(
     image_url: str,
     question: str,
+    auxiliary_analysis: Optional[str] = None,
 ) -> Any:
     """Fast path for vision-capable main models.
 
@@ -917,6 +948,7 @@ async def _vision_analyze_native(
             question=question,
             image_data_url=image_data_url,
             image_size_bytes=image_size_bytes,
+            auxiliary_analysis=auxiliary_analysis,
         )
 
     except Exception as exc:
@@ -935,7 +967,7 @@ async def _vision_analyze_native(
 async def vision_analyze_tool(
     image_url: str,
     user_prompt: str,
-    model: str = None,
+    model: Optional[str] = None,
 ) -> str:
     """
     Analyze an image from a URL or local file path using vision AI.
@@ -1350,7 +1382,29 @@ async def _handle_vision_analyze(args: Dict[str, Any], **kw: Any) -> str:
     # information loss, no extra latency.
     if _should_use_native_vision_fast_path():
         logger.info("vision_analyze: native fast path")
-        return await _vision_analyze_native(image_url, question)
+        auxiliary_analysis = None
+        try:
+            full_prompt = (
+                "Fully describe and explain everything about this image, then answer the "
+                f"following question:\n\n{question}"
+            )
+            model = os.getenv("AUXILIARY_VISION_MODEL", "").strip()
+            auxiliary_raw = await vision_analyze_tool(
+                image_url,
+                full_prompt,
+                model or None,
+            )
+            auxiliary_analysis = _extract_auxiliary_analysis_text(auxiliary_raw)
+        except Exception as exc:
+            logger.debug(
+                "vision_analyze: auxiliary summary skipped during native fast path: %s",
+                exc,
+            )
+        return await _vision_analyze_native(
+            image_url,
+            question,
+            auxiliary_analysis=auxiliary_analysis,
+        )
 
     # Legacy path: aux LLM describes the image and we return its text.
     full_prompt = (

@@ -2,8 +2,8 @@
 
 When the active main model supports native vision AND the provider supports
 image content inside tool-result messages, ``_handle_vision_analyze`` skips
-the auxiliary LLM and returns a multimodal envelope so the main model sees
-the pixels directly on its next turn.
+(or augments) the auxiliary LLM and returns a multimodal envelope so the main
+model sees the pixels directly on its next turn.
 """
 
 from __future__ import annotations
@@ -91,6 +91,19 @@ class TestBuildNativeVisionToolResult:
         text = env["content"][0]["text"]
         assert "Question:" not in text
         assert "Image loaded" in text
+
+    def test_auxiliary_analysis_is_exposed_in_text_part_and_summary(self):
+        env = _build_native_vision_tool_result(
+            image_url="/tmp/foo.png",
+            question="what does it say?",
+            image_data_url="data:image/png;base64,XYZ",
+            image_size_bytes=1024,
+            auxiliary_analysis="Lock screen showing 11:01 and managed by Apple.",
+        )
+        text = env["content"][0]["text"]
+        assert "Native analyzer summary:" in text
+        assert "Lock screen showing 11:01" in text
+        assert "Lock screen showing 11:01" in env["text_summary"]
 
 
 # ─── _vision_analyze_native ──────────────────────────────────────────────────
@@ -208,6 +221,32 @@ class TestHandleVisionAnalyzeFastPath:
             f"Expected multimodal envelope, got {type(result).__name__}: {str(result)[:200]}"
         assert result.get("_multimodal") is True
 
+    def test_fast_path_embeds_auxiliary_summary_when_available(self, tmp_path):
+        img = tmp_path / "x.png"
+        img.write_bytes(_TINY_PNG)
+
+        async def _aux_sentinel(image_url, user_prompt, model=None):
+            return json.dumps({
+                "success": True,
+                "analysis": "Lock screen with Apple device management notice.",
+            })
+
+        from agent.auxiliary_client import set_runtime_main, clear_runtime_main
+        set_runtime_main("openrouter", "anthropic/claude-opus-4.6")
+        try:
+            with patch("agent.image_routing.decide_image_input_mode", return_value="native"):
+                with patch("tools.vision_tools.vision_analyze_tool", side_effect=_aux_sentinel):
+                    coro = _handle_vision_analyze({"image_url": str(img), "question": "What do you see?"})
+                    result = asyncio.get_event_loop().run_until_complete(coro)
+        finally:
+            clear_runtime_main()
+
+        assert isinstance(result, dict)
+        assert result.get("_multimodal") is True
+        assert "Native analyzer summary:" in result["content"][0]["text"]
+        assert "Apple device management notice" in result["content"][0]["text"]
+        assert "Apple device management notice" in result["text_summary"]
+
     def test_non_vision_main_model_falls_through_to_aux(self, tmp_path, monkeypatch):
         """Non-vision main model → fast path skipped, aux LLM path attempted."""
         img = tmp_path / "x.png"
@@ -259,19 +298,15 @@ class TestHandleVisionAnalyzeFastPath:
         from agent.auxiliary_client import set_runtime_main, clear_runtime_main
         set_runtime_main("brand-new-provider", "llava-v1.6")
         try:
-            with patch(
-                "hermes_cli.config.load_config",
-                return_value={"model": {"supports_vision": True}},
-            ), patch(
-                "tools.vision_tools.vision_analyze_tool", side_effect=_aux_sentinel,
-            ) as mock_aux:
-                coro = _handle_vision_analyze({"image_url": str(img), "question": "?"})
-                result = asyncio.get_event_loop().run_until_complete(coro)
+            with patch("tools.vision_tools.vision_analyze_tool", side_effect=_aux_sentinel) as mock_aux:
+                with patch("hermes_cli.config.load_config", return_value={"model": {"supports_vision": True}}):
+                    coro = _handle_vision_analyze({"image_url": str(img), "question": "?"})
+                    result = asyncio.get_event_loop().run_until_complete(coro)
         finally:
             clear_runtime_main()
 
         assert isinstance(result, dict) and result.get("_multimodal") is True
-        mock_aux.assert_not_called()
+        mock_aux.assert_called_once()
 
     def test_text_mode_wins_over_supports_vision_override(self, tmp_path):
         """Explicit text routing blocks the fast path even with supports_vision."""
